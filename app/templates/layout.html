@@ -1,0 +1,75 @@
+{% from 'ui.html' import icon, brand, csrf, avatar, folders, crumbs, tags with context %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Documents{% endblock %} · Farde</title>
+    <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/farde.svg" type="image/svg+xml" sizes="any">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="/static/css/forms.css">
+    <script type="module" src="/static/js/app.js"></script>
+    {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<div id="toast" role="status" hidden></div>
+{% block shell %}
+<a href="#main" class="skip">Skip to content</a>
+<button id="shade" aria-label="Close navigation" hidden></button>
+<aside id="sidebar" aria-label="Workspace">
+    <div class="logo-row">{{ brand() }}<button class="plain" data-sidebar aria-label="Hide sidebar" title="Hide sidebar">{{ icon("panel-left", 19) }}</button></div>
+    <div class="side-scroll">
+        <a href="{{ url_for('wiki.edit', category=category) if category else url_for('wiki.edit') }}" class="button primary new">{{ icon('plus') }}New document</a>
+        <form action="/" role="search" class="quick">
+            {{ icon('search', 17) }}
+            <input id="quick-search" type="search" placeholder="Search documents" aria-label="Search all titles and content" name="q" value="{{ search }}">
+            <kbd>⌘ K</kbd>
+        </form>
+        <nav class="spaces" aria-label="Library">
+        {% for key, name, img in [('all', 'All documents', 'files'), ('starred', 'Starred', 'star'), ('private', 'Private', 'lock-keyhole'), ('shared', 'Shared', 'users')] %}
+            <a class="nav-link {{ 'selected' if scope == key and not category and not tag and not search }}" href="{{ url_for('wiki.index', scope=key) if key != 'all' else '/' }}">{{ icon(img) }}{{ name }}<small data-count="{{ key }}">{{ counts[key] }}</small></a>
+        {% endfor %}
+        </nav>
+        <nav class="section" aria-label="Categories">
+            <div class="side-heading">Categories<a href="{{ url_for('wiki.edit', focus='category') }}" title="New document in a category" aria-label="New document in a category" class="plain">{{ icon('plus', 16) }}</a></div>
+            {{ folders(categories, category) }}
+            {% if counts.uncategorized %}<a class="nav-link {{ 'selected' if scope == 'uncategorized' }}" href="/?scope=uncategorized">{{ icon("folder", 17) }}Uncategorized<small>{{ counts.uncategorized }}</small></a>{% endif %}
+            {% if not counts.all %}<p class="side-note">Add a category while writing your first document.</p>{% endif %}
+        </nav>
+        {% if labels %}
+        <nav class="section" aria-label="Tags">
+            <div class="side-heading">Tags</div>
+            {% for label, count in labels.items() %}
+            <a class="nav-link label-link {{ 'selected' if tag == label }}" href="{{ url_for('wiki.index', tag=label) }}"><span class="dot color-{{ label|color }}"></span><span class="truncate">{{ label }}</span><small>{{ count }}</small></a>
+            {% endfor %}
+        </nav>
+        {% endif %}
+    </div>
+    <details class="account popover">
+        <summary>{{ avatar(current_user) }}<span class="truncate">{{ current_user.name }}<span class="role">{{ 'Administrator' if current_user.admin else 'Member' }}</span></span>{{ icon("chevrons-up-down", 16) }}</summary>
+        <div class="menu">
+            <a href="{{ url_for('account.edit_user') }}">{{ icon("settings", 16) }}My profile</a>
+            {% if current_user.admin %}<a href="{{ url_for('account.members') }}">{{ icon("users", 16) }}Manage members</a>{% endif %}
+            <form method="post" action="{{ url_for('account.logout') }}">{{ csrf() }}<button>{{ icon("log-out", 16) }}Sign out</button></form>
+        </div>
+    </details>
+</aside>
+<div id="workspace">
+    <header class="topbar">
+        <button class="plain open-nav" data-sidebar aria-label="Show sidebar">{{ icon("panel-left") }}</button>
+        <div class="crumbs">
+            <a href="/">{{ icon('library', 17) }}<span>Library</span></a>
+            {% block crumbs %}{% endblock %}
+        </div>
+        <div class="actions">{% block actions %}{% endblock %}</div>
+    </header>
+    <main id="main">
+        {% include "flashes.html" %}
+        {% block main %}{% endblock %}
+    </main>
+</div>
+{% endblock %}
+</body>
+</html>

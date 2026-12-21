@@ -1,0 +1,153 @@
+{% extends "layout.html" %}
+{% block title %}History · {{ doc.title }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/history.css">
+<script type="module" src="/static/js/history.js"></script>
+{% endblock %}
+{% block crumbs %}
+{{ icon('chevron-right', 14) }}<a href="{{ url_for('wiki.read', doc_id=doc.id) }}" class="history-crumb">{{ doc.title }}</a>
+{{ icon('chevron-right', 14) }}<span>History</span>
+{% endblock %}
+{% block actions %}
+<a class="button" href="{{ url_for('wiki.read', doc_id=doc.id) }}">{{ icon("arrow-left", 16) }}Back to document</a>
+{% endblock %}
+
+{% macro timestamp(row) -%}
+<time datetime="{{ row.saved_at.isoformat() }}Z" title="{{ row.saved_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC">{{ row.saved_at.strftime('%b %d, %Y · %H:%M UTC') }}</time>
+{%- endmacro %}
+
+{% macro summary(row) -%}
+{% if row.action == 'baseline' %}Initial snapshot
+{% elif row.action == 'created' %}Created document
+{% elif row.action == 'restored' %}Restored {% if row.restored_from in versions %}version {{ row.restored_from }}{% else %}a previous version{% endif %}
+{% elif row.changes == ['locked'] %}{{ "Locked" if row.locked else "Unlocked" }} document
+{% else %}{% for key in row.changes %}{{ fields[key] }}{{ ' · ' if not loop.last }}{% endfor %}
+{% endif %}
+{%- endmacro %}
+
+{% block main %}
+<section class="history">
+    <div class="history-heading">
+        <h1>Version history</h1>
+        <span>{{ versions|length }} {{ "version" if versions|length == 1 else "versions" }}</span>
+    </div>
+    <p class="history-doc">{{ icon("file-text", 16) }}{{ doc.title }}</p>
+    <div class="history-grid">
+        <nav class="timeline" aria-label="Saved versions">
+            {% for number, row in versions.items() %}
+            <a href="{{ url_for('wiki.history', doc_id=doc.id, version=number, view=request.args.get('view') if request.args.get('view') == 'preview' else None) }}"
+               {% if selected.version == number %}aria-current="page"{% endif %}>
+                <span class="version-line"><strong>Version {{ number }}</strong>
+                    {% if number == doc.version %}<span class="current">Current</span>{% endif %}
+                    {% if not row.shared %}<span title="Private" aria-label="Private">{{ icon("lock-keyhole", 13) }}</span>{% endif %}
+                </span>
+                <span class="byline">{{ row.actor_name }}</span>
+                {{ timestamp(row) }}
+                <span class="summary">{{ summary(row) }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+
+        <div class="revision">
+            <div class="revision-heading">
+                <div>
+                    <h2>Version {{ selected.version }}</h2>
+                    <div class="byline"><strong>{{ selected.actor_name }}</strong> · {{ timestamp(selected) }}</div>
+                </div>
+                {% if doc.locked %}
+                    <span class="inline locked" title="The owner must unlock this document before restoring a version.">{{ icon('lock-keyhole', 15) }}Read-only</span>
+                {% elif selected.version != doc.version %}
+                    <button class="primary" id="restore">{{ icon('rotate-ccw', 15) }}Restore version {{ selected.version }}</button>
+                {% endif %}
+            </div>
+
+            {% if selected.action == 'baseline' %}
+                <p class="history-note">History starts from the last saved copy when versioning was enabled. Earlier edits are unavailable.</p>
+            {% endif %}
+            {% if doc.locked and selected.version != doc.version %}
+                <p class="history-note">The owner can unlock this document to allow restores.</p>
+            {% endif %}
+
+            {% if versions|length > 1 %}
+            <div class="compare-controls">
+                <nav aria-label="Version view" class="view-switch">
+                    <a href="{{ url_for('wiki.history', doc_id=doc.id, version=selected.version, compare=other.version) }}" {% if not preview %}aria-current="page"{% endif %}>{{ icon("git-compare-arrows", 16) }}Changes</a>
+                    <a href="{{ url_for('wiki.history', doc_id=doc.id, version=selected.version, compare=other.version, view='preview') }}" {% if preview %}aria-current="page"{% endif %}>{{ icon("eye", 16) }}Preview</a>
+                </nav>
+                {% if not preview %}
+                <form method="get" class="inline">
+                    <input type="hidden" name="version" value="{{ selected.version }}">
+                    <label for="compare">Compare with</label>
+                    <select id="compare" name="compare" data-autosubmit>
+                        {% for number, row in versions.items() if number != selected.version %}
+                        <option value="{{ number }}" {{ 'selected' if number == other.version }}>Version {{ number }} · {{ row.actor_name }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% endif %}
+            </div>
+            {% elif selected.action != 'baseline' %}
+                <p class="history-note">When another version is saved, you can compare changes here.</p>
+            {% endif %}
+
+            {% if preview %}
+            <article class="snapshot">
+                <h2>{{ selected.title }}</h2>
+                <div class="snapshot-details">
+                    <span>{{ icon("folder", 15) }}{{ selected.category or "Uncategorized" }}</span>
+                    <span>{{ icon("users" if selected.shared else "lock-keyhole", 14) }}{{ 'Shared' if selected.shared else 'Private' }}</span>
+                    {% if selected.locked %}<span>{{ icon("eye", 15) }}Read-only</span>{% endif %}
+                </div>
+                {% if selected.tags %}<div class="inline wrap tags">{% for tag in selected.tags %}<span class="tag color-{{ tag|color }}">{{ tag }}</span>{% endfor %}</div>{% endif %}
+                {% if selected.content.strip() %}
+                <script type="application/json" id="source">{{ selected.content|tojson }}</script>
+                <vt-markdown id="snapshot" theme="light" images="same-origin" data-version="{{ selected.version }}"></vt-markdown>
+                {% else %}<p class="muted">This version has no Markdown.</p>{% endif %}
+            </article>
+            {% else %}
+            <div class="comparison-caption">
+                <span>Version {{ older.version }} · {{ older.actor_name }}</span>
+                {{ icon('arrow-right', 16) }}
+                <span>Version {{ newer.version }} · {{ newer.actor_name }}</span>
+            </div>
+            {% if metadata %}
+            <div class="field-changes">
+                {% for name, old, new in metadata %}
+                <div class="change">
+                    <strong>{{ name }}</strong>
+                    <span class="before">{{ old }}</span>{{ icon('arrow-right', 14) }}<span class="after">{{ new }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if older.content != newer.content %}
+                <script type="application/json" id="original">{{ older.content|tojson }}</script>
+                <script type="application/json" id="modified">{{ newer.content|tojson }}</script>
+                <vt-diff variant="full" theme="light" language="markdown" label="Markdown" dot="false" wrap
+                    original-label="version-{{ older.version }}.md" modified-label="version-{{ newer.version }}.md"></vt-diff>
+            {% else %}
+                <p class="unchanged">{{ icon('check', 17) }}{{ "Markdown is unchanged." if metadata else "These versions are identical." }}</p>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% if not doc.locked and selected.version != doc.version %}
+<dialog id="restore-dialog" aria-labelledby="restore-heading">
+    <form method="dialog" data-target="{{ url_for('wiki.restore', doc_id=doc.id, number=selected.version) }}" data-version="{{ doc.version }}">
+        <h2 id="restore-heading">Restore version {{ selected.version }}?</h2>
+        <p>Farde will save the title, Markdown, images, category and tags from this version as a new version. Your current version will stay in history.</p>
+        {% if doc.shared and not selected.shared %}
+            <p class="notice error">This version was private. Restoring it will share its contents and images with all members.</p>
+            <label class="inline"><input name="confirm_sharing" type="checkbox" required>Share this version with all members</label>
+        {% else %}
+            <p>Access will stay {{ "shared with all members" if doc.shared else "private" }}.</p>
+        {% endif %}
+        <div class="actions">
+            <button type="button" id="dismiss" autofocus>Cancel</button>
+            <button class="primary" type="submit">Restore version</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'layout.html' %}
+{% block title %}My profile{% endblock %}
+{% block crumbs %}{{ icon("chevron-right", 14) }} My profile{% endblock %}
+{% block main %}
+<section class="narrow">
+    <h1>My profile</h1>
+    <p class="muted">{{ current_user.email }}</p>
+    <form method="post" class="stack">
+        {{ csrf() }}
+        <label>Name<input name="name" autocomplete="name" value="{{ current_user.name }}" required maxlength="80"></label>
+        <label>New password <small>Optional</small><input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="At least 12 characters"></label>
+        <label>Current password<input type="password" name="current" required autocomplete="current-password"></label>
+        <button class="primary">Save changes</button>
+    </form>
+</section>
+{% endblock %}

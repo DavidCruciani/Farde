@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block head %}<script type="module" src="/static/js/read.js"></script>{% endblock %}
+{% block crumbs %}{{ crumbs(category) }}{{ icon('chevron-right', 14) }}<span class="truncate">{{ doc.title }}</span>{% endblock %}
+{% block actions %}
+<button class="plain mobile-toc" id="toggle-toc" aria-controls="outline" aria-expanded="false" aria-label="On this page" hidden>{{ icon("list-tree") }}</button>
+<button class="plain" id="star" aria-label="Star document" aria-pressed="{{ 'true' if doc.id in stars else 'false' }}" title="Star document">{{ icon("star", 19) }}</button>
+<a class="button plain desktop-only" href="{{ url_for('wiki.history', doc_id=doc.id) }}" title="Version history">{{ icon("history", 17) }}History</a>
+<button class="plain desktop-only" data-copy="url" aria-label="Copy link" title="Copy link">{{ icon("link", 18) }}</button>
+{% if not doc.locked %}<a class="button edit" href="{{ url_for('wiki.edit', doc_id=doc.id) }}">{{ icon('pencil', 15) }}Edit</a>
+{% elif owner %}<button id="unlock" data-lock="false">{{ icon("lock-keyhole-open", 15) }}Unlock</button>{% endif %}
+<details class="popover">
+    <summary class="plain" aria-label="Document options" title="Document options">{{ icon('ellipsis', 21) }}</summary>
+    <div class="menu">
+        <a href="{{ url_for('wiki.history', doc_id=doc.id) }}">{{ icon("history", 16) }}Version history</a>
+        <button data-copy="url">{{ icon("link", 16) }}Copy link</button>
+        <a href="{{ url_for('wiki.download', doc_id=doc.id) }}">{{ icon("download", 16) }}Download Markdown</a>
+        {% if owner and not doc.locked %}
+        <button data-lock="true">{{ icon('lock-keyhole', 16) }}Lock as read-only</button>
+        <button class="danger" id="delete">{{ icon('trash-2', 16) }}Delete document</button>
+        {% endif %}
+    </div>
+</details>
+{% endblock %}
+{% block main %}
+<div class="reading" data-version="{{ doc.version }}">
+    <article>
+        <h1>{{ doc.title }}</h1>
+        <div class="meta inline wrap">
+            <span class="author">{{ avatar(doc.owner) }}{{ doc.owner.name }}</span><b>·</b>
+            <span title="{{ doc.updated }} UTC by {{ doc.editor.name }}">Edited {{ doc.updated|relative }}</span><b>·</b>
+            <span>{{ icon("users" if doc.shared else "lock-keyhole", 14) }}{{ 'Shared' if doc.shared else 'Private' }}</span>
+            {% if doc.locked %}<span class="locked">{{ icon("eye", 15) }}Read-only</span>{% endif %}
+        </div>
+        {% if doc.tags %}<div class="inline wrap tags">{{ tags(doc) }}</div>{% endif %}
+        {% if doc.content.strip() %}
+        <script type="application/json" id="source">{{ doc.content|tojson }}</script>
+        <vt-markdown id="article" theme="light" images="same-origin" copy></vt-markdown>
+        <noscript>Enable JavaScript to render the Markdown or download the source.</noscript>
+        {% else %}<p class="muted">This document is empty.</p>{% endif %}
+    </article>
+    <aside id="outline" hidden>
+        <h2>{{ icon('list-tree', 18) }}On this page</h2>
+        <nav aria-label="Table of contents"></nav>
+        <button class="plain" id="top">{{ icon("arrow-up", 15) }}Back to top</button>
+    </aside>
+</div>
+<dialog id="confirm">
+    <form method="dialog">
+        <h2>Delete document?</h2>
+        <p>“{{ doc.title }}” and all its versions and uploaded images will be permanently deleted.</p>
+        <div class="actions"><button value="cancel" autofocus>Cancel</button><button class="destructive" value="delete">Delete document</button></div>
+    </form>
+</dialog>
+{% endblock %}

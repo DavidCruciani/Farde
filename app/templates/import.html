@@ -1,0 +1,73 @@
+{% extends "layout.html" %}
+{% block title %}Import documents{% endblock %}
+{% block crumbs %}{{ icon("chevron-right", 14) }}<span>Import</span>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/transfer.css">
+<script type="module" src="/static/js/import.js"></script>
+{% endblock %}
+{% block actions %}
+<a class="button plain" href="{{ url_for('wiki.index', category=category) if category else '/' }}">Cancel</a>
+<button class="primary" id="commit-import" disabled>{{ icon('file-up', 16) }}<span>Import</span></button>
+{% endblock %}
+{% block main %}
+<section class="transfer">
+    <h1>Import documents</h1>
+    <p class="lead">{{ icon("lock-keyhole", 15) }}Each item becomes a new private document. Existing pages stay unchanged.</p>
+    <div class="import-grid">
+        <div class="sources">
+            <div class="source-switch" role="group" aria-label="Import source">
+                <button aria-pressed="true" aria-controls="local-files">{{ icon('files', 16) }}Markdown files</button>
+                <button aria-pressed="false" aria-controls="remote-note">{{ icon('link', 16) }}HedgeDoc</button>
+            </div>
+            <div id="local-files">
+                <input type="file" id="pick-files" accept=".md,.markdown,text/markdown" multiple hidden>
+                <button type="button" class="drop" id="drop">
+                    {{ icon('file-up', 27) }}
+                    <strong>Choose files or drop them here</strong>
+                    <small>.md or .markdown · 50 files · 8 MB total</small>
+                </button>
+            </div>
+            <form id="remote-note" hidden>
+                <label for="note-url">HedgeDoc note URL</label>
+                <input type="url" autocomplete="off" id="note-url" required maxlength="2048" placeholder="https://pad.example.org/s/my-note">
+                <small>Use a link Farde can read without signing in. For restricted notes, download the Markdown in HedgeDoc and choose Markdown files.</small>
+                <button type="submit">{{ icon('download', 16) }}Load note</button>
+            </form>
+            <p id="import-status" role="status" hidden></p>
+            <div class="queue" hidden>
+                <div class="inline queue-heading"><strong id="queue-count"></strong><button class="plain" id="clear-queue">Clear all</button></div>
+                <div id="queue-list"></div>
+            </div>
+            <template id="queued-item">
+                <div class="queue-row">
+                    <button class="plain choose">{{ icon("file-text", 16) }}<span class="truncate"></span></button>
+                    <button class="plain remove">{{ icon("x", 16) }}</button>
+                </div>
+            </template>
+            <div class="destination">
+                <label for="target-category">Category <small>Optional</small></label>
+                <input id="target-category" list="paths" maxlength="240" placeholder="Work / Projects" value="{{ category }}">
+                <datalist id="paths">{% for name, node in categories.items() recursive %}<option value="{{ node.path }}"></option>{{ loop(node.children.items()) }}{% endfor %}</datalist>
+                <label id="tags-label">Tags <small>Apply to all</small></label>
+                <vt-tags id="tags" aria-labelledby="tags-label" mode="edit" theme="light" maxlength="40" max-tags="20" placeholder="Add tags…"></vt-tags>
+                <script type="application/json" id="tag-data">{{ labels|list|tojson }}</script>
+            </div>
+        </div>
+        <section class="review">
+            <div class="review-header">{{ icon("eye", 17) }}Preview<span id="item-source" class="truncate"></span></div>
+            <div class="review-empty">
+                {{ icon('book-open', 36) }}
+                <h2>Review before importing</h2>
+                <p>Choose Markdown files or load a HedgeDoc link to preview the text and edit each title.</p>
+            </div>
+            <div class="review-body" hidden>
+                <label for="item-title">Document title</label>
+                <input id="item-title" maxlength="180" required autocomplete="off">
+                <vt-markdown id="item-preview" theme="light" images="block"></vt-markdown>
+                <p class="muted" id="empty-body" hidden>This document is empty.</p>
+                <small id="image-note" hidden>Image links stay in the Markdown. External images are not downloaded.</small>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

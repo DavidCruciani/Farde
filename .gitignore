@@ -1,0 +1,17 @@
+env/
+.venv/
+instance/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.key
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/

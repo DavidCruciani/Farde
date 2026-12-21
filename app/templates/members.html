@@ -1,0 +1,33 @@
+{% extends 'layout.html' %}
+{% block title %}Members{% endblock %}
+{% block crumbs %}{{ icon("chevron-right", 14) }} Members{% endblock %}
+{% block main %}
+<section class="narrow members">
+    <h1>Workspace members</h1>
+    <p class="muted">Members can read shared documents and edit those that are unlocked.</p>
+    <form method="post" class="inline wrap">
+        {{ csrf() }}
+        <input type="email" aria-label="Email" name="email" maxlength="254" placeholder="Email address" required>
+        <button class="primary">{{ icon('user-plus', 16) }}Create invitation</button>
+    </form>
+    {% if invite %}
+    <div class="notice success">
+        <p>Send this single-use link privately to {{ request.form.email }}. It expires in 48 hours.</p>
+        <div class="inline"><input id="invite" readonly aria-label="Invitation link" value="{{ invite }}"><button data-copy="#invite">{{ icon('copy', 16) }}Copy</button></div>
+    </div>
+    {% endif %}
+    {% for member in members %}
+    <div class="member inline wrap">
+        {{ avatar(member) }}<div><strong>{{ member.name }}</strong><div class="muted">{{ member.email }}</div></div>
+        <span>{{ "Admin" if member.admin else "Disabled" if not member.enabled else "Member" if member.password_hash else "Pending" }}</span>
+        {% if not member.admin %}
+        <form method="post" class="inline">
+            {{ csrf() }}<input type="hidden" name="email" value="{{ member.email }}">
+            {% if not member.password_hash and member.enabled %}<button name="action" value="invite">New link</button>{% endif %}
+            <button name="action" value="toggle">{{ 'Disable' if member.enabled else 'Enable' }}</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+{% endblock %}

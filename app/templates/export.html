@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+{% block title %}Export documents{% endblock %}
+{% block crumbs %}{{ icon("chevron-right", 14) }}<span>Export</span>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/transfer.css">
+<script type="module" src="/static/js/export.js"></script>
+{% endblock %}
+{% block actions %}
+<a class="button plain" href="{{ back }}">Cancel</a>
+<button class="primary" id="download-zip" disabled>{{ icon("download", 16) }}<span>Download ZIP</span></button>
+{% endblock %}
+{% block main %}
+<section class="transfer export">
+    <h1>Export documents</h1>
+    <p class="lead">Download the current version of each selected page as a Markdown file, grouped by category.</p>
+    {% if category or search or tag or scope != "all" %}
+    <div class="filter-note">
+        <span>{{ items|length }} matching {{ 'document' if items|length == 1 else 'documents' }}{% if category %} in {{ category }}{% elif tag %} tagged #{{ tag }}{% elif scope != "all" %} in {{ scope }}{% endif %}{% if search %} for “{{ search }}”{% endif %}</span>
+        <a href="{{ url_for('wiki.export') }}">Show all documents</a>
+    </div>
+    {% endif %}
+    <div class="export-options">
+        <div class="search-bar">{{ icon('search', 17) }}<input type="search" id="filter" placeholder="Filter titles and categories" aria-label="Filter titles and categories"></div>
+        <label class="inline"><input type="checkbox" id="include-images" checked>Include uploaded images</label>
+    </div>
+    <div class="selection-header">
+        <label class="inline"><input type="checkbox" id="select-all"><span>Select all</span></label>
+        <span class="selection-count" role="status">0 selected</span>
+        <button id="clear" class="plain" hidden>Clear</button>
+    </div>
+    <div id="choices">
+        {% for doc in items %}
+        <label class="export-row">
+            <input type="checkbox" value="{{ doc.id }}" aria-label="Select {{ doc.title }}">
+            <span class="file-icon">{{ icon('file-text', 20) }}</span>
+            <span class="doc-label"><strong>{{ doc.title }}</strong><small>{{ doc.category or "Uncategorized" }}</small></span>
+            <span class="doc-access">{{ icon("users" if doc.shared else "lock-keyhole", 14) }}{{ "Shared" if doc.shared else "Private" }}</span>
+            <small class="desktop-only">{{ doc.updated|relative }}</small>
+        </label>
+        {% endfor %}
+    </div>
+    <p class="empty" id="no-matches" hidden>No matching documents.</p>
+    <p class="export-help">Choose up to 500 documents and 128 MB per archive. Including images changes local links to relative paths for offline use. Version history is excluded.</p>
+</section>
+{% endblock %}

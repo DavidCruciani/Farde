@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% set heading = {'setup': 'Create your workspace', 'login': 'Welcome back', 'join': 'Join the workspace'}[mode] %}
+{% block title %}{{ heading }}{% endblock %}
+{% block body_class %}guest{% endblock %}
+{% block shell %}
+<main class="auth">
+    <div class="auth-banner">{{ brand() }}</div>
+    <div class="auth-form">
+        <h1>{{ heading }}</h1>
+        <p class="muted">{% if mode == 'setup' %}Create your administrator account to get started.{% elif mode == 'join' %}Create a password for {{ member.email }}.{% else %}Sign in to your document library.{% endif %}</p>
+        {% include "flashes.html" %}
+        <form method="post" class="stack">
+            {{ csrf() }}
+            {% if mode != 'login' %}<label>Name<input name="name" autocomplete="name" required maxlength="80" value="{{ request.form.get('name', '') }}" autofocus></label>{% endif %}
+            {% if mode != 'join' %}<label>Email<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ request.form.get('email', '') }}" required {{ 'autofocus' if mode=='login' }}></label>{% endif %}
+            <label>Password<input type="password" name="password" required maxlength="256" {% if mode != 'login' %}minlength="12" placeholder="At least 12 characters" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}></label>
+            {% if mode == 'setup' %}<label class="inline"><input type="checkbox" name="guide" checked> Include a private getting started guide</label>{% endif %}
+            <button class="primary">{{ {'setup': 'Create workspace', 'login': 'Sign in', 'join': 'Create account'}[mode] }}{{ icon('arrow-right', 17) }}</button>
+        </form>
+    </div>
+</main>
+{% endblock %}

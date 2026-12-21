@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% set heading = "Search results" if search else category.split(" / ")|last if category else "#" ~ tag if tag else {"all":"All documents","starred":"Starred","private":"Private","shared":"Shared","uncategorized":"Uncategorized"}[scope] %}
+{% block title %}{{ heading }}{% endblock %}
+{% block crumbs %}{% if category %}{{ crumbs(category) }}{% else %}{{ icon("chevron-right", 14) }}<span>{{ heading }}</span>{% endif %}{% endblock %}
+{% block actions %}
+<a class="button" href="{{ url_for('wiki.import_documents', category=category) if category else url_for('wiki.import_documents') }}">{{ icon("file-up", 16) }}Import</a>
+{% if page.total %}<a class="button" href="{{ export_url }}">{{ icon("download", 16) }}Export</a>{% endif %}
+<a class="button primary compact-new" aria-label="New document" href="{{ url_for('wiki.edit', category=category) }}">{{ icon('plus', 17) }}<span>New document</span></a>
+{% endblock %}
+{% block main %}
+<section class="library">
+    <div class="page-title"><h1>{{ heading }}</h1><span>{{ page.total }}</span></div>
+    <form class="filters" action="/" role="search">
+        {% for key, value in [('scope',scope),('category',category),('tag',tag)] %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        <div class="search-bar">
+            {{ icon("search") }}
+            <input type="search" aria-label="Search documents" name="q" value="{{ search }}" placeholder="Search {{ 'this category' if category else 'this tag' if tag else 'all documents' if scope == 'all' else scope + ' documents' }}">
+            <select name="field" aria-label="Search in">
+                {% for value, name in [('both','Title & content'), ('title','Title only'), ('content','Content only')] %}
+                <option value="{{ value }}" {{ 'selected' if field == value }}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button>Search</button>
+        <select name="sort" aria-label="Sort documents" data-autosubmit>
+            <option value="updated">Last edited</option>
+            <option value="title" {{ "selected" if sort == "title" }}>Title A–Z</option>
+        </select>
+    </form>
+    {% if search %}<div class="results">Results for <strong>“{{ search }}”</strong> <a href="{{ url_for('wiki.index',scope=scope,category=category,tag=tag) }}">Clear search</a></div>{% endif %}
+    <div class="documents">
+    {% for item in page.items %}
+        <article class="result">
+            <div class="file-icon">{{ icon('file-text', 21) }}</div>
+            <div class="result-body">
+                {% if item.category %}<a class="path" href="{{ url_for('wiki.index', category=item.category) }}">{{ item.category }}</a>{% endif %}
+                <h2><a href="{{ url_for('wiki.read', doc_id=item.id) }}">{{ item.title }}</a>{% if item.id in stars %}{{ icon("star", 16) }}{% endif %}</h2>
+                {% if item.content %}<p class="excerpt">{{ snippet(item.content, search) }}</p>{% endif %}
+                <div class="inline wrap tags">{{ tags(item) }}</div>
+            </div>
+            <div class="result-meta">
+                <span>{{ icon("users" if item.shared else "lock-keyhole", 14) }} {{ 'Shared' if item.shared else 'Private' }}</span>
+                {% if item.locked %}<span>{{ icon("eye", 14) }} Read-only</span>{% endif %}
+                <span title="{{ item.updated }} UTC">{{ item.updated|relative }}</span>
+            </div>
+        </article>
+    {% else %}
+        <div class="empty">
+            {{ icon("text-search" if search else "star" if scope == 'starred' else "book-open", 40) }}
+            <h2>{{ "No matching documents" if search else "No starred documents" if scope == "starred" else "No documents here yet" }}</h2>
+            <p>{{ "Try a different title or phrase." if search else "Select the star on a document to keep it here." if scope == 'starred' else "Write in Markdown or import a .md file to get started." }}</p>
+            {% if search or scope == "starred" %}<a class="button" href="/">All documents</a>{% else %}<a class="button primary" href="{{ url_for('wiki.edit', category=category) }}">{{ icon('plus') }}New document</a>{% endif %}
+        </div>
+    {% endfor %}
+    </div>
+    {% if page.pages > 1 %}
+    <div class="pagination inline">
+        {% if page.has_prev %}<a class="button" href="{{ page_url(page.prev_num) }}">Previous</a>{% endif %}
+        Page {{ page.page }} of {{ page.pages }}
+        {% if page.has_next %}<a class="button" href="{{ page_url(page.next_num) }}">Next</a>{% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

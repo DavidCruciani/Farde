@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% set heading = 'Edit document' if doc else 'New document' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block head %}<script type="module" src="/static/js/edit.js"></script>{% endblock %}
+{% block crumbs %}{{ icon('chevron-right', 14) }}<span>{{ heading }}</span>{% endblock %}
+{% block actions %}
+<a class="button plain" id="cancel" href="{{ url_for('wiki.read', doc_id=doc.id) if doc else '/' }}">Cancel</a>
+<button class="primary" id="save" form="editor" title="Save (Ctrl+S)">{{ icon("check",16) }}Save<span class="desktop-only"> document</span></button>
+{% endblock %}
+{% block main %}
+<form class="editor" id="editor" data-id="{{ doc.id if doc else '' }}" data-version="{{ doc.version if doc else 0 }}">
+    <input id="title" name="title" aria-label="Document title" maxlength="180" required placeholder="Untitled document" value="{{ doc.title if doc else '' }}" {{ 'autofocus' if not doc and not request.args.get('focus') }}>
+    <div class="fields">
+        <div>
+            <label for="category">Category</label>
+            <input id="category" name="category" list="paths" placeholder="Work / Projects" maxlength="240" value="{{ category }}" {{ 'autofocus' if request.args.get('focus') == 'category' }}>
+            <datalist id="paths">{% for name, node in categories.items() recursive %}<option value="{{ node.path }}"></option>{{ loop(node.children.items()) }}{% endfor %}</datalist>
+            <small>Use / to create subcategories.</small>
+        </div>
+        <div>
+            <label id="tags-label">Tags</label>
+            <vt-tags id="tags" aria-labelledby="tags-label" mode="edit" theme="light" maxlength="40" max-tags="20" placeholder="Add tags…"></vt-tags>
+            <script type="application/json" id="tag-data">{{ {'value': doc.tags if doc else [], 'options': labels|list}|tojson }}</script>
+            <small>Press Enter or comma after each tag.</small>
+        </div>
+    </div>
+    <div class="access inline wrap">
+        {% if owner %}
+        <select id="shared" aria-label="Document visibility">
+            <option value="private">Private · Only me</option>
+            <option value="shared" {{ 'selected' if doc and doc.shared }}>Shared · All members</option>
+        </select>
+        <label class="inline"><input type="checkbox" id="locked">Read-only</label>
+        <span class="muted" id="access-hint"></span>
+        {% else %}
+        <span>{{ icon('users', 16) }} Shared with all members · Owned by {{ doc.owner.name }}</span>
+        {% endif %}
+    </div>
+    <div class="canvas" data-mode="write">
+        <div class="toolbar">
+            <div class="tools inline wrap">
+                {% for key, img, label in [
+                    ('heading','heading-2','Heading'), ('bold','bold','Bold'), ('italic','italic','Italic'),
+                    ('code','code','Inline code'), ('quote','quote','Quote'), ('bullets','list','Bulleted list'),
+                    ('ordered','list-ordered','Numbered list'), ('link','link','Link'), ('image','image','Upload image'),
+                    ('import','file-up','Import Markdown')
+                ] %}
+                <button class="plain" type="button" data-tool="{{ key }}" title="{{ label }}" aria-label="{{ label }}">{{ icon(img, 17) }}</button>
+                {% endfor %}
+            </div>
+            <div class="modes inline" role="group" aria-label="Editor mode">
+                {% for mode in ['write','split','preview'] %}<button class="plain" type="button" data-view="{{ mode }}" aria-pressed="{{ 'true' if mode=='write' else 'false' }}">{{ mode|capitalize }}</button>{% endfor %}
+            </div>
+        </div>
+        <div class="panes">
+            <textarea name="content" id="markdown" aria-label="Markdown" placeholder="Write in Markdown, paste an image or drop a .md file…" maxlength="1000000">
+{{ doc.content if doc else '' }}</textarea>
+            <vt-markdown theme="light" id="preview" images="same-origin"></vt-markdown>
+        </div>
+        <div class="status inline"><span id="words"></span><span id="save-status" role="status"></span></div>
+    </div>
+    <input type="file" id="image" hidden accept="image/png,image/jpeg,image/webp">
+    <input type="file" id="import" hidden accept=".md,.markdown,text/markdown">
+</form>
+{% endblock %}
