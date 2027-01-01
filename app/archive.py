@@ -14,7 +14,7 @@ MAX_DOCUMENTS = 500
 MAX_BYTES = 128 * 1024 * 1024
 LINK = re.compile(
     r"(\]\(\s*<?|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*<?)"
-    r"(/images/[0-9a-f]{32}|/static/summit\.svg)(?=[\s)>]|$)", re.M
+    r"(/images/[0-9a-f]{32}|/static/(?:summit|expired-image)\.svg)(?=[\s)>]|$)", re.M
 )
 
 
@@ -82,9 +82,10 @@ def write_archive(archive, query, include_images):
                     url = "/images/" + image.id
                     if url in destinations:
                         attach(url, image_path(image).name, read_image(image))
-            if "/static/summit.svg" in destinations:
-                with current_app.open_resource("static/summit.svg") as asset:
-                    attach("/static/summit.svg", "summit.svg", asset.read())
+            for name in ("summit.svg", "expired-image.svg"):
+                if "/static/" + name in destinations:
+                    with current_app.open_resource("static/" + name) as asset:
+                        attach("/static/" + name, name, asset.read())
             content = LINK.sub(lambda m: m[1] + links.get(m[2], m[2]), content)
         write(path, content.encode("utf-8"))
 

@@ -30,7 +30,7 @@ Paste a screenshot, drop an image into the editor or use the image icon. Replace
 
 To add photos from your phone, connect it to the same trusted local network as the Farde server. Select **Photo from phone** in the toolbar and scan the QR code. Tap **Take a photo** or **Choose from library** to select up to 20 photos. Review the thumbnails, remove any unwanted photos and send the selection. Farde inserts them at the cursor in the order shown. The code accepts one batch for five minutes over unencrypted local HTTP.
 
-Farde accepts still PNG, JPEG and WebP files up to 8 MB and 20 megapixels. Uploaded images follow the document’s privacy settings.
+Farde accepts still PNG, JPEG and WebP files up to 8 MB and 20 megapixels. Uploaded images follow the document’s privacy settings. When you remove the last copy of a saved image from a note and save, you have 30 days to recover it in **History**. Restore a version containing the image before it expires to keep it. After that, a placeholder appears when you preview or restore that version.
 
 ## Organize your library
 
@@ -72,4 +72,4 @@ For several documents, choose **Export** in the library. Select the pages and cl
 
 ## Keep a copy
 
-Open the document menu and choose **Download Markdown** to save the source. The downloaded file links to images in Farde. Back up the entire workspace instance directory, including the database and the `images/` folder, to keep those images.
+Open the document menu and choose **Download Markdown** to save the source. The downloaded file links to images in Farde. Back up the entire workspace instance directory, including the database and the `images/` and `image-history/` folders, to keep those images.

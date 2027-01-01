@@ -55,7 +55,7 @@ def create_app(settings=None):
     from .account.rate_limit import init_account_limits
     from .account.account import account_blueprint
     from .wiki import wiki, navigation
-    from .image_store import migrate_images
+    from .image_store import migrate_images, organize_images, purge_history_images
     from .images import images
     from .photos import photos
     from .revisions import initialize_history
@@ -74,6 +74,13 @@ def create_app(settings=None):
         db.create_all()
         migrate_images()
         initialize_history()
+        organize_images()
+        purge_history_images()
+
+    @app.before_request
+    def clean_image_history():
+        if request.endpoint != "static":
+            purge_history_images()
 
     @login_manager.unauthorized_handler
     def unauthorized():

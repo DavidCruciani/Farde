@@ -107,6 +107,7 @@ class Image(db.Model):
     document_id = db.Column(db.ForeignKey("document.id", ondelete="CASCADE"), index=True)
     created = db.Column(db.DateTime, default=now, nullable=False)
     mime = db.Column(db.String(16), nullable=False)
+    archived_at = db.Column(db.DateTime, index=True)
     version = db.Column(db.Integer, nullable=False)
     __mapper_args__ = {"version_id_col": version}
 

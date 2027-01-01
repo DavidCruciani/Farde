@@ -61,6 +61,12 @@
                 {% endif %}
             </div>
 
+            {% if image_expiry %}
+                <p class="history-note">Removed images expire after 30 days. The next one expires on {{ image_expiry.strftime('%d %b %Y at %H:%M') }} UTC. Restore it before then to keep it.</p>
+            {% endif %}
+            {% if images_expired %}
+                <p class="history-note">Some images have expired. Preview and restore use placeholders for them.</p>
+            {% endif %}
             {% if selected.action == 'baseline' %}
                 <p class="history-note">History starts from the last saved copy when versioning was enabled. Earlier edits are unavailable.</p>
             {% endif %}
@@ -100,7 +106,7 @@
                 </div>
                 {% if selected.tags %}<div class="inline wrap tags">{% for tag in selected.tags %}<span class="tag color-{{ tag|color }}">{{ tag }}</span>{% endfor %}</div>{% endif %}
                 {% if selected.content.strip() %}
-                <script type="application/json" id="source">{{ selected.content|tojson }}</script>
+                <script type="application/json" id="source">{{ snapshot|tojson }}</script>
                 <vt-markdown id="snapshot" theme="light" images="same-origin" data-version="{{ selected.version }}"></vt-markdown>
                 {% else %}<p class="muted">This version has no Markdown.</p>{% endif %}
             </article>
@@ -137,6 +143,7 @@
     <form method="dialog" data-target="{{ url_for('wiki.restore', doc_id=doc.id, number=selected.version) }}" data-version="{{ doc.version }}">
         <h2 id="restore-heading">Restore version {{ selected.version }}?</h2>
         <p>Farde will save the title, Markdown, images, category and tags from this version as a new version. Your current version will stay in history.</p>
+        {% if images_expired %}<p>Expired images will be replaced with placeholders.</p>{% endif %}
         {% if doc.shared and not selected.shared %}
             <p class="notice error">This version was private. Restoring it will share its contents and images with all members.</p>
             <label class="inline"><input name="confirm_sharing" type="checkbox" required>Share this version with all members</label>

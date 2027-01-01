@@ -9,7 +9,8 @@ from werkzeug.utils import secure_filename
 
 from . import db, hedgedoc, revisions
 from .archive import export_documents
-from .image_store import image_path, remove_files
+from .image_store import image_path, organize_images, remove_files
+from .images import discard_uploads, revision_images
 from .models import Document, Image, Revision, Star
 
 wiki = Blueprint("wiki", __name__)
@@ -263,7 +264,11 @@ def save(doc_id=None):
     doc.category = parse_category(data.get("category", ""))
     doc.tags = parse_tags(data.get("tags", []))
     revisions.record(doc, current_user)
+    obsolete = discard_uploads(data.get("uploads", []), current_user.id, doc.content)
     db.session.commit()
+    remove_files(obsolete)
+    if doc_id:
+        organize_images(doc_id)
     return {"url": url_for("wiki.read", doc_id=doc.id)}, 200 if doc_id else 201
 
 
@@ -281,7 +286,11 @@ def manage(doc_id):
         if doc.locked:
             abort(423, "Unlock this document before deleting it.")
         # SQLite cascades the rows. Keep their files until the delete commits.
-        obsolete = [image_path(image) for image in Image.query.filter_by(document_id=doc.id)]
+        obsolete = [
+            image_path(image, archived=archived)
+            for image in Image.query.filter_by(document_id=doc.id)
+            for archived in (False, True)
+        ]
         db.session.delete(doc)
         result = url_for("wiki.index")
     else:
@@ -323,9 +332,11 @@ def history(doc_id):
     if selected == other and len(timeline) > 1:
         abort(400, "Choose two different versions.")
     older, newer = sorted((selected, other), key=lambda row: row.version)
+    snapshot, expires, expired = revision_images(selected)
     return render_template(
         "history.html", doc=doc, category=doc.category, versions=versions,
         selected=selected, other=other, older=older, newer=newer, fields=revisions.FIELDS,
+        snapshot=snapshot, image_expiry=expires, images_expired=expired,
         metadata=list(revisions.metadata_changes(older, newer)),
         preview=request.args.get("view") == "preview" or len(versions) == 1,
     )
@@ -345,10 +356,12 @@ def restore(doc_id, number):
     # Restoring a private draft into a shared document publishes its contents.
     if doc.shared and not source.shared and data.get("confirm_sharing") is not True:
         abort(400, "Confirm that the private version can be shared with all members.")
+    content, _, _ = revision_images(source)
     for field in revisions.RESTORABLE:
-        setattr(doc, field, getattr(source, field))
+        setattr(doc, field, content if field == "content" else getattr(source, field))
     revisions.record(doc, current_user, restored_from=number)
     db.session.commit()
+    organize_images(doc_id)
     flash(f"Restored version {number} as version {doc.version}.", "success")
     return {"url": url_for("wiki.read", doc_id=doc.id)}
 

@@ -14,6 +14,7 @@ const save = document.querySelector('#save');
 const shared = document.querySelector('#shared');
 const locked = document.querySelector('#locked');
 const id = form.dataset.id;
+const uploads = [];
 tags.content = document.querySelector('#tag-data').textContent;
 let dirty = false;
 let uploading = false;
@@ -115,6 +116,7 @@ async function addPhonePhoto() {
   try {
     const urls = await photosFromPhone();
     if (urls) {
+      uploads.push(...urls);
       const markdown = urls.map((url, i) => {
         const label = urls.length === 1 ? 'Photo' : 'Photo ' + (i + 1);
         return '![' + label + '](' + url + ')';
@@ -148,6 +150,7 @@ async function addFile(file) {
       const data = new FormData();
       data.append('image', file);
       const { url } = await send('/images', 'POST', data);
+      uploads.push(url);
       const alt = file.name.replace(/\.[^.]+$/, '').replace(/[\[\]\\\r\n]/g, '') || 'image';
       insert('![' + alt + '](' + url + ')', '', '', true);
     }
@@ -188,6 +191,7 @@ form.addEventListener('submit', async (event) => {
     title: title.value,
     category: document.querySelector('#category').value,
     content: source.value,
+    uploads,
     tags: values,
     version: Number(form.dataset.version),
   };

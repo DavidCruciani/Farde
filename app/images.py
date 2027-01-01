@@ -8,7 +8,7 @@ from flask_login import current_user, login_required
 from PIL import Image as Raster, ImageOps, UnidentifiedImageError
 
 from . import db
-from .image_store import image_path, read_image, remove_files, write_image
+from .image_store import HISTORY_LIFETIME, image_path, read_image, remove_files, write_image
 from .models import Document, Image, Revision, now
 
 images = Blueprint("images", __name__)
@@ -87,6 +87,38 @@ def image_ids(content):
     return set(IMAGE_URL.findall(content))
 
 
+def revision_images(revision):
+    """Keep the original diff intact, but preview and restore without dead links."""
+    if not revision.image_ids:
+        return revision.content, None, False
+    available = dict(db.session.execute(db.select(Image.id, Image.archived_at).where(
+        Image.document_id == revision.document_id, Image.id.in_(revision.image_ids)
+    )).all())
+    deadline = min((stamp + HISTORY_LIFETIME for stamp in available.values() if stamp), default=None)
+    missing = set(revision.image_ids) - available.keys()
+    content = revision.content
+    if missing:
+        content = IMAGE_URL.sub(
+            lambda match: "/static/expired-image.svg" if match[1] in missing else match[0], content
+        )
+    return content, deadline, bool(missing)
+
+
+def discard_uploads(urls, actor_id, content):
+    """Only clean up unclaimed uploads from this editor, never another draft."""
+    if not isinstance(urls, list) or not all(isinstance(url, str) and IMAGE_URL.fullmatch(url) for url in urls):
+        abort(400, "Invalid upload list.")
+    if not urls:
+        return []
+    discarded = {url.removeprefix("/images/") for url in urls} - image_ids(content)
+    if not discarded:
+        return []
+    rows = db.session.execute(db.delete(Image).where(
+        Image.document_id.is_(None), Image.uploader_id == actor_id, Image.id.in_(discarded)
+    ).returning(Image.id, Image.mime))
+    return [image_path(row) for row in rows]
+
+
 @images.get("/images/<image_id>")
 @login_required
 def view(image_id):
@@ -113,6 +145,11 @@ def sync_images(doc, actor_id, wanted):
     """Keep archived files, and only accept references this editor could read."""
     if len(wanted) > 250:
         abort(400, "Use up to 250 images per document.")
+    # Start the clock only on removal of the final reference. Further edits
+    # must not extend the lifetime of pictures already in history.
+    db.session.execute(db.update(Image).where(
+        Image.document_id == doc.id, Image.archived_at.is_(None), Image.id.not_in(wanted)
+    ).values(archived_at=doc.updated, version=Image.version + 1))
     if not wanted:
         return
     attached = Image.query.filter(Image.document_id == doc.id, Image.id.in_(wanted))
@@ -123,7 +160,9 @@ def sync_images(doc, actor_id, wanted):
             Revision.document_id == doc.id, Revision.shared.is_(True)
         )
         attached = attached.filter(Image.id.in_(visible_ids))
-    wanted.difference_update(row.id for row in attached.with_entities(Image.id))
+    for image in attached:
+        image.archived_at = None
+        wanted.remove(image.id)
     if wanted:
         pending = Image.query.filter(
             Image.id.in_(wanted), Image.uploader_id == actor_id, Image.document_id.is_(None)

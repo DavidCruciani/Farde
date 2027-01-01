@@ -54,7 +54,11 @@ def test_remove_and_cleanup(app, owner, tmp_path):
     assert owner.get(image).status_code == 200
     assert owner.put(path, json={"title": "Without image", "version": 1}).status_code == 200
     assert owner.get(image).status_code == 404
-    assert (tmp_path / (image[1:] + ".png")).is_file()  # Still in history.
+    assert not (tmp_path / (image[1:] + ".png")).exists()
+    archived = tmp_path / "image-history" / (image.split("/")[-1] + ".png")
+    assert archived.read_bytes() == owner.get(image + "?version=1").data
+    assert owner.delete(path, json={"version": 2}).status_code == 200
+    assert not archived.exists()
 
 
 def test_reject_invalid_images(owner):
@@ -118,3 +122,132 @@ def test_failed_batch_keeps_expired_files_and_discards_new_ones(app, owner, tmp_
         assert Image.query.one().id == path.stem
     assert list(path.parent.iterdir()) == [path]
     assert owner.get(pending).data == data
+
+
+def test_save_discards_only_unused_uploads_from_this_draft(app, owner, member, tmp_path):
+    unused, kept, other_draft, attached = [upload(owner) for _ in range(4)]
+    create(owner, content=f"![]({attached})")
+    foreign = upload(member)
+    path = create(owner, content=f"![]({kept})", uploads=[unused, kept, foreign, attached])
+    assert owner.get(unused).status_code == 404
+    assert not (tmp_path / (unused[1:] + ".png")).exists()
+    for url in (kept, other_draft, attached):
+        assert owner.get(url).status_code == 200
+    assert member.get(foreign).status_code == 200
+    body = dict(version=1, title="Notes", content=f"![]({kept})", uploads=[other_draft])
+    assert owner.put(path, json=body).status_code == 200
+    assert owner.get(other_draft).status_code == 404
+    with app.app_context():
+        assert Image.query.count() == 3
+
+
+def test_last_reference_archives_restore_cancels_and_new_removal_restarts_clock(app, owner, tmp_path):
+    url = upload(owner)
+    path = create(owner, content=f"![]({url}) ![]({url})")
+    file = tmp_path / (url[1:] + ".png")
+    archived = tmp_path / "image-history" / file.name
+    original = file.read_bytes()
+    assert owner.put(path, json=dict(title="One left", version=1, content=f"![]({url})")).status_code == 200
+    assert file.read_bytes() == original and not archived.exists()
+    assert owner.put(path, json=dict(title="Gone", version=2)).status_code == 200
+    assert not file.exists() and archived.read_bytes() == original
+    with app.app_context():
+        stamp = now() - timedelta(days=29)
+        Image.query.one().archived_at = stamp
+        db.session.commit()
+    assert owner.put(path, json=dict(title="Still gone", version=3)).status_code == 200
+    with app.app_context():
+        assert Image.query.one().archived_at == stamp
+    assert "expire after 30 days" in owner.get(path + "/history?version=1").text
+    assert owner.post(path + "/history/1/restore", json={"version": 4}).status_code == 200
+    assert not archived.exists() and file.read_bytes() == original
+    with app.app_context():
+        assert Image.query.one().archived_at is None
+    assert owner.put(path, json=dict(title="Removed again", version=5)).status_code == 200
+    with app.app_context():
+        assert Image.query.one().archived_at > stamp
+
+
+def test_expiry_preserves_live_images_and_allows_text_restore(app, owner, tmp_path, monkeypatch):
+    from app import image_store
+    from app.models import Revision
+    from zipfile import ZipFile
+
+    gone, kept = upload(owner), upload(owner)
+    old = f"Text ![old]({gone}) ![kept]({kept})"
+    path = create(owner, content=old)
+    assert owner.put(path, json=dict(title="Next", version=1, content=f"![]({kept})")).status_code == 200
+    with app.app_context():
+        cutoff = Image.query.filter(Image.archived_at.is_not(None)).one().archived_at + timedelta(days=30)
+    monkeypatch.setattr(image_store, "now", lambda: cutoff - timedelta(seconds=1))
+    assert owner.get(gone + "?version=1").status_code == 200
+    monkeypatch.setattr(image_store, "now", lambda: cutoff)
+    assert owner.get(gone + "?version=1").status_code == 404
+    assert owner.get(kept).status_code == 200
+    assert not list((tmp_path / "image-history").iterdir())
+    preview = owner.get(path + "/history?version=1&view=preview").text
+    assert "Some images have expired" in preview and "/static/expired-image.svg" in preview
+    assert owner.post(path + "/history/1/restore", json={"version": 2}).status_code == 200
+    assert owner.get(path + "/markdown").text == old.replace(gone, "/static/expired-image.svg")
+    with app.app_context():
+        assert Image.query.one().id == kept.split("/")[-1]
+        assert Revision.query.filter_by(version=1).one().content == old
+    exported = owner.post("/export", json={"ids": [path.split("/")[-1]]})
+    with ZipFile(BytesIO(exported.data)) as archive:
+        assert any(name.endswith("/expired-image.svg") for name in archive.namelist())
+
+
+def test_upgrade_moves_only_history_and_preserves_deadline(app, owner, tmp_path):
+    gone, kept, pending = upload(owner), upload(owner), upload(owner)
+    path = create(owner, content=f"![]({gone}) ![]({kept})")
+    owner.put(path, json=dict(title="Next", version=1, content=f"![]({kept})"))
+    file = tmp_path / (gone[1:] + ".png")
+    archived = tmp_path / "image-history" / file.name
+    archived.rename(file)
+    with app.app_context(), db.engine.begin() as conn:
+        conn.exec_driver_sql("DROP INDEX ix_image_archived_at")
+        conn.exec_driver_sql("ALTER TABLE image DROP COLUMN archived_at")
+    settings = {"TESTING": True, "SECRET_KEY": "test-key",
+                "SQLALCHEMY_DATABASE_URI": app.config["SQLALCHEMY_DATABASE_URI"]}
+    before = now()
+    reopened = create_app(settings)
+    assert not file.exists() and archived.is_file()
+    with reopened.app_context():
+        stamp = Image.query.filter(Image.archived_at.is_not(None)).one().archived_at
+        assert stamp >= before
+    restarted = create_app(settings)
+    with restarted.app_context():
+        assert Image.query.filter(Image.archived_at.is_not(None)).one().archived_at == stamp
+    for url in (kept, pending):
+        assert (tmp_path / (url[1:] + ".png")).is_file()
+
+
+def test_expiry_retries_failed_file_deletion_and_protects_live_reference(app, owner, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    gone, kept = upload(owner), upload(owner)
+    path = create(owner, content=f"![]({gone}) ![]({kept})")
+    owner.put(path, json=dict(title="Next", version=1, content=f"![]({kept})"))
+    file = tmp_path / "image-history" / (gone.split("/")[-1] + ".png")
+    with app.app_context():
+        # Simulate a stale timestamp even on the still-referenced image.
+        Image.query.update({"archived_at": now() - timedelta(days=31)})
+        db.session.commit()
+
+    unlink = Path.unlink
+
+    def fail_once(target, **kwargs):
+        if target == file:
+            raise PermissionError("Read-only directory")
+        return unlink(target, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", fail_once)
+        assert owner.get(path).status_code == 200
+        assert file.is_file()
+        with app.app_context():
+            assert Image.query.count() == 2
+    assert owner.get(kept).status_code == 200
+    assert not file.exists()
+    with app.app_context():
+        assert Image.query.one().id == kept.split("/")[-1]

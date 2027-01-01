@@ -28,7 +28,7 @@ Run `./launch.sh -t` for the tests. They use separate temporary databases. Run `
 - Put a path such as `Work / Runbooks / On call` in **Category**. A parent category includes its descendants. Changing the path moves the document. Categories and tags appear only when they have documents you can see. Tags are case-insensitive.
 - Use Ctrl+K or ⌘+K to search across the library. Press Enter to search for a literal phrase, ignoring case. Select title, Markdown content or both. The search field inside a category, tag or collection stays within that selection.
 - Use **On this page** to jump to headings. The current section follows the scroll position. On narrow screens the outline opens from the list icon on the top bar. You can bookmark section links.
-- Upload, paste or drop a still PNG, JPEG or WebP up to 8 MB and 20 megapixels. The server decodes and re-encodes each image. Images belong to one document. Upload another copy to reuse one elsewhere. Removing an image from the current page keeps it in earlier versions. Abandoned uploads older than 24 hours are cleaned up on the next upload.
+- Upload, paste or drop a still PNG, JPEG or WebP up to 8 MB and 20 megapixels. The server decodes and re-encodes each image. Images belong to one document. Upload another copy to reuse one elsewhere. If you upload an image and remove it before saving, saving the draft discards that upload. The next upload cleans up abandoned uploads older than 24 hours.
 - Vitrine displays raw HTML as text and permits same-origin images. **Download Markdown** saves the source with links to hosted images. It does not embed those images. Imported documents with external image paths need their images uploaded separately.
 
 ### Add photos from your phone
@@ -71,7 +71,9 @@ Open **History** on a document, or **Version history** in the document menu. Eac
 - Vitrine shows the Markdown side by side or in one column, with changed words and lines highlighted. Changes to the title, category, tags, visibility and lock appear above the Markdown. Choose **Preview** to read the selected version with its images.
 - On an unlocked document, any editor can restore a version they can see. Choose **Restore version** on an earlier entry and confirm. This creates a new entry with that title, Markdown, images, category and tags. Current ownership, visibility and lock settings stay in effect. To undo, restore the version that was current before the restore.
 - Only the owner can see versions saved privately. Other members can see shared versions only while the document is shared, including shared versions from earlier periods of sharing. Restoring a private draft into a shared document requires the owner’s explicit confirmation.
-- The first launch after upgrading records the last saved state of each existing document. Edits from before the upgrade cannot be reconstructed. Snapshots retain the full Markdown and reference the same image files. They are kept until the document is deleted. Deleting a document also deletes its history and all attached images.
+- The first launch after upgrading records the last saved state of each existing document. Edits from before the upgrade cannot be reconstructed. Snapshots retain the full Markdown until you delete the document. Deleting a document also deletes its history and all attached images.
+- When you save a document without the last reference to an image, Farde moves the file to `instance/image-history/` for **30 days**. Later edits do not extend the deadline. Restoring a version that uses the image brings it back to `instance/images/` and cancels expiry. Removing it again starts a new 30 days.
+- Farde checks for expired images at startup and on non-static requests. Preview and restore show a placeholder for expired images. The original Markdown remains available in the version comparison. Images already kept only in history on upgrade get 30 days from the upgrade.
 
 ## Members and access
 
@@ -92,7 +94,7 @@ Existing Folio installations keep using `folio.sqlite` and their existing sessio
 
 Farde stores uploads in `instance/images/` as `<image-id>.png`, `<image-id>.jpg` or `<image-id>.webp`. The database keeps the image IDs, formats, uploaders and document links. Keep the directory private. Farde checks permissions on each request to `/images/<image-id>`. Never serve the directory directly through a web server.
 
-**Backups** — Stop the app and copy the entire instance directory to protected storage, including the SQLite database, `images/` and `secret.key`. Restore them together while the app is stopped. Keep custom configuration with your deployment.
+**Backups** — Stop the app and copy the entire instance directory to protected storage, including the SQLite database, `images/`, `image-history/` and `secret.key`. Image expiry does not affect backup copies. Restore them together while the app is stopped. Keep custom configuration with your deployment.
 
 **Upgrading** — Stop all workers and back up the instance directory first. Run `./launch.sh -i` before restarting. This also runs automatically at startup. Farde copies embedded images to disk and verifies every file before removing the old image data column. Existing URLs and revision links stay the same. If migration stops, the database retains the image data. Resolve any disk space, permission or file conflicts and rerun the command. Matching files can be reused.
 
