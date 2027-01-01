@@ -70,4 +70,4 @@ For several documents, choose **Export** in the library. Select the pages and cl
 
 ## Keep a copy
 
-Open the document menu and choose **Download Markdown** to save the source. The downloaded file links to images in Farde. Keep a backup of the workspace database to retain the images as well.
+Open the document menu and choose **Download Markdown** to save the source. The downloaded file links to images in Farde. Back up the entire workspace instance directory, including the database and the `images/` folder, to keep those images.

@@ -7,7 +7,8 @@ from app import create_app
 
 
 @pytest.fixture
-def app(tmp_path):
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("FARDE_INSTANCE", str(tmp_path))
     return create_app({
         "TESTING": True,
         "SECRET_KEY": "test-key",

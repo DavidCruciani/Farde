@@ -55,6 +55,7 @@ def create_app(settings=None):
     from .account.rate_limit import init_account_limits
     from .account.account import account_blueprint
     from .wiki import wiki, navigation
+    from .image_store import migrate_images
     from .images import images
     from .revisions import initialize_history
 
@@ -69,6 +70,7 @@ def create_app(settings=None):
     with app.app_context():
         event.listen(db.engine, "connect", configure_sqlite)
         db.create_all()
+        migrate_images()
         initialize_history()
 
     @login_manager.unauthorized_handler

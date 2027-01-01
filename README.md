@@ -10,7 +10,7 @@ Farde adapts the application factory, account blueprint, login model and rate li
 
 The installed copy already has a virtual environment. From this directory, run `./launch.sh` and open [Farde](http://127.0.0.1:7310/).
 
-For a fresh copy, use Python 3.11 or later with SQLite JSON support. Development and tests used Python 3.14.
+For a fresh copy, use Python 3.11 or later with SQLite 3.35.5 or later and JSON support. Development and tests used Python 3.14.
 
 ```sh
 python3 -m venv env
@@ -48,7 +48,7 @@ By default, the server can fetch publicly accessible notes over HTTPS on port 44
 
 Open **Export** from the library, a category, a tag or a filtered search. All matching pages are available, including those on other pages of results. Choose individual documents or **Select all**, then **Download ZIP**. Filtering the export list retains earlier selections. Use **Clear** to start over.
 
-The archive contains the latest Markdown for each selected document in category folders. Duplicate file names receive numeric suffixes. **Include uploaded images** adds local image files and rewrites their Markdown links for offline reading. Uncheck it to keep the original Markdown unchanged. The ZIP excludes history, access settings, stars and tag metadata. Use a database backup to preserve those. The export limit is 500 documents and 128 MB before compression.
+The archive contains the latest Markdown for each selected document in category folders. Duplicate file names receive numeric suffixes. **Include uploaded images** adds local image files and rewrites their Markdown links for offline reading. Uncheck it to keep the original Markdown unchanged. The ZIP excludes history, access settings, stars and tag metadata. Back up the full instance directory to preserve those. The export limit is 500 documents and 128 MB before compression.
 
 ## Version history
 
@@ -58,7 +58,7 @@ Open **History** on a document, or **Version history** in the document menu. Eac
 - Vitrine shows the Markdown side by side or in one column, with changed words and lines highlighted. Changes to the title, category, tags, visibility and lock appear above the Markdown. Choose **Preview** to read the selected version with its images.
 - On an unlocked document, any editor can restore a version they can see. Choose **Restore version** on an earlier entry and confirm. This creates a new entry with that title, Markdown, images, category and tags. Current ownership, visibility and lock settings stay in effect. To undo, restore the version that was current before the restore.
 - Only the owner can see versions saved privately. Other members can see shared versions only while the document is shared, including shared versions from earlier periods of sharing. Restoring a private draft into a shared document requires the owner’s explicit confirmation.
-- The first launch after upgrading records the last saved state of each existing document. Edits from before the upgrade cannot be reconstructed. Snapshots retain the full Markdown and share stored image data. They are kept until the document is deleted. Deleting a document also deletes its history and all attached images.
+- The first launch after upgrading records the last saved state of each existing document. Edits from before the upgrade cannot be reconstructed. Snapshots retain the full Markdown and reference the same image files. They are kept until the document is deleted. Deleting a document also deletes its history and all attached images.
 
 ## Members and access
 
@@ -71,13 +71,17 @@ Open the account menu at the bottom of the sidebar and select **Manage members**
 | Shared | Signed-in members | Signed-in members |
 | Shared and read-only | Signed-in members | Nobody until unlocked |
 
-Only the document owner can change visibility, lock, unlock or delete. Unlock before deleting. Administrators manage accounts without additional document access in the app. Database and backup access must be restricted separately.
+Only the document owner can change visibility, lock, unlock or delete. Unlock before deleting. Administrators manage accounts without additional document access in the app. Restrict access to the instance directory and backups separately.
 
 ## Storage and deployment
 
 Existing Folio installations keep using `folio.sqlite` and their existing session cookie when the instance directory has no `farde.sqlite`. Leave the database and signing key in place. The original `FOLIO_*` environment variables still work. Each `FARDE_*` setting takes precedence over its old name.
 
-The default `instance/` directory holds `farde.sqlite` (accounts, documents, version history, tags, stars and uploaded images) and `secret.key`. For a backup, stop the app and copy this directory to protected storage. Restore while the app is stopped. Keep custom configuration with your deployment. No local database, session key or virtual environment belongs in source control.
+Farde stores uploads in `instance/images/` as `<image-id>.png`, `<image-id>.jpg` or `<image-id>.webp`. The database keeps the image IDs, formats, uploaders and document links. Keep the directory private. Farde checks permissions on each request to `/images/<image-id>`. Never serve the directory directly through a web server.
+
+**Backups** — Stop the app and copy the entire instance directory to protected storage, including the SQLite database, `images/` and `secret.key`. Restore them together while the app is stopped. Keep custom configuration with your deployment.
+
+**Upgrading** — Stop all workers and back up the instance directory first. Run `./launch.sh -i` before restarting. This also runs automatically at startup. Farde copies embedded images to disk and verifies every file before removing the old image data column. Existing URLs and revision links stay the same. If migration stops, the database retains the image data. Resolve any disk space, permission or file conflicts and rerun the command. Matching files can be reused.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |

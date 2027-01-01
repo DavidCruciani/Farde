@@ -1,5 +1,6 @@
 import io
 import re
+from contextlib import contextmanager
 from datetime import timedelta
 
 from flask import Blueprint, Response, abort, request
@@ -7,6 +8,7 @@ from flask_login import current_user, login_required
 from PIL import Image as Raster, ImageOps, UnidentifiedImageError
 
 from . import db
+from .image_store import image_path, read_image, remove_files, write_image
 from .models import Document, Image, Revision, now
 
 images = Blueprint("images", __name__)
@@ -37,10 +39,36 @@ def clean_image(file):
         abort(400, "Choose a valid PNG, JPEG or WebP image.")
 
 
-def purge_pending():
-    return Image.query.filter(
+@contextmanager
+def upload_batch():
+    """Commit a whole upload together, including any phone transfer links."""
+    # DELETE obtains the SQLite write lock before a phone transfer is rechecked.
+    expired = db.session.execute(db.delete(Image).where(
         Image.document_id.is_(None), Image.created < now() - timedelta(days=1)
-    ).delete(synchronize_session=False)
+    ).returning(Image.id, Image.mime))
+    obsolete = [image_path(row) for row in expired]
+    written = []
+
+    def add(data, mime, uploader_id):
+        image = Image(mime=mime, uploader_id=uploader_id)
+        db.session.add(image)
+        db.session.flush()
+        path = image_path(image)
+        try:
+            write_image(path, data)
+        except OSError:
+            abort(503, "Unable to save the image to disk.")
+        written.append(path)
+        return image
+
+    try:
+        yield add
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        remove_files(written)
+        raise
+    remove_files(obsolete)
 
 
 @images.post("/images")
@@ -50,10 +78,8 @@ def upload():
     if not file:
         abort(400, "Select an image.")
     data, mime = clean_image(file)
-    purge_pending()
-    image = Image(data=data, mime=mime, uploader_id=current_user.id)
-    db.session.add(image)
-    db.session.commit()
+    with upload_batch() as add:
+        image = add(data, mime, current_user.id)
     return {"url": f"/images/{image.id}"}, 201
 
 
@@ -80,11 +106,11 @@ def view(image_id):
         ).with_entities(Revision.image_ids).first_or_404()
         if image.id not in refs.image_ids:
             abort(404)
-    return Response(image.data, mimetype=image.mime)
+    return Response(read_image(image), mimetype=image.mime)
 
 
 def sync_images(doc, actor_id, wanted):
-    """Keep archived blobs, and only accept references this editor could read."""
+    """Keep archived files, and only accept references this editor could read."""
     if len(wanted) > 250:
         abort(400, "Use up to 250 images per document.")
     if not wanted:

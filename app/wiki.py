@@ -9,7 +9,8 @@ from werkzeug.utils import secure_filename
 
 from . import db, hedgedoc, revisions
 from .archive import export_documents
-from .models import Document, Revision, Star
+from .image_store import image_path, remove_files
+from .models import Document, Image, Revision, Star
 
 wiki = Blueprint("wiki", __name__)
 
@@ -275,9 +276,12 @@ def manage(doc_id):
         abort(403, "Only the owner can manage this document.")
     data = parse_body()
     check_version(doc, data)
+    obsolete = []
     if request.method == "DELETE":
         if doc.locked:
             abort(423, "Unlock this document before deleting it.")
+        # SQLite cascades the rows. Keep their files until the delete commits.
+        obsolete = [image_path(image) for image in Image.query.filter_by(document_id=doc.id)]
         db.session.delete(doc)
         result = url_for("wiki.index")
     else:
@@ -287,6 +291,7 @@ def manage(doc_id):
         revisions.record(doc, current_user)
         result = url_for("wiki.read", doc_id=doc_id)
     db.session.commit()
+    remove_files(obsolete)
     return {"url": result}
 
 

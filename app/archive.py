@@ -6,13 +6,12 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from flask import abort, current_app, send_file
 
-from . import db
+from .image_store import image_path, read_image
 from .images import image_ids
 from .models import Document, Image
 
 MAX_DOCUMENTS = 500
 MAX_BYTES = 128 * 1024 * 1024
-EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 LINK = re.compile(
     r"(\]\(\s*<?|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*<?)"
     r"(/images/[0-9a-f]{32}|/static/summit\.svg)(?=[\s)>]|$)", re.M
@@ -78,11 +77,11 @@ def write_archive(archive, query, include_images):
             if ids:
                 images = Image.query.filter(
                     Image.document_id == doc.id, Image.id.in_(ids)
-                ).options(db.undefer(Image.data))
+                )
                 for image in images.yield_per(1):
                     url = "/images/" + image.id
                     if url in destinations:
-                        attach(url, image.id + "." + EXTENSIONS[image.mime], image.data)
+                        attach(url, image_path(image).name, read_image(image))
             if "/static/summit.svg" in destinations:
                 with current_app.open_resource("static/summit.svg") as asset:
                     attach("/static/summit.svg", "summit.svg", asset.read())
