@@ -249,6 +249,26 @@ vt-tags::part(tags-status):empty {
 #save .icon {
   margin-right: 3px;
 }
+#photo-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#photo-dialog canvas {
+  display: block;
+  width: min(100%, 260px, 42vh);
+  margin: auto;
+  image-rendering: pixelated;
+}
+#photo-dialog [role='status'] {
+  text-align: center;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+#photo-dialog form {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
 
 @media (max-width: 1170px) {
   :root {

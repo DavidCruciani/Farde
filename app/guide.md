@@ -28,6 +28,8 @@ Open a document and choose **Copy link**. Back in the editor, select some text, 
 
 Paste a screenshot, drop an image into the editor or use the image icon. Replace the filename between the square brackets with a short description for people using a screen reader.
 
+To add photos from your phone, connect it to the same trusted local network as the Farde server. Select **Photo from phone** in the toolbar and scan the QR code. Tap **Take a photo** or **Choose from library** to select up to 20 photos. Review the thumbnails, remove any unwanted photos and send the selection. Farde inserts them at the cursor in the order shown. The code accepts one batch for five minutes over unencrypted local HTTP.
+
 Farde accepts still PNG, JPEG and WebP files up to 8 MB and 20 megapixels. Uploaded images follow the document’s privacy settings.
 
 ## Organize your library

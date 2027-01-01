@@ -43,7 +43,7 @@
                     ('heading','heading-2','Heading'), ('bold','bold','Bold'), ('italic','italic','Italic'),
                     ('code','code','Inline code'), ('quote','quote','Quote'), ('bullets','list','Bulleted list'),
                     ('ordered','list-ordered','Numbered list'), ('link','link','Link'), ('image','image','Upload image'),
-                    ('import','file-up','Import Markdown')
+                    ('phone','camera','Photo from phone'), ('import','file-up','Import Markdown')
                 ] %}
                 <button class="plain" type="button" data-tool="{{ key }}" title="{{ label }}" aria-label="{{ label }}">{{ icon(img, 17) }}</button>
                 {% endfor %}
@@ -62,4 +62,15 @@
     <input type="file" id="image" hidden accept="image/png,image/jpeg,image/webp">
     <input type="file" id="import" hidden accept=".md,.markdown,text/markdown">
 </form>
+<dialog id="photo-dialog" aria-labelledby="photo-title">
+    <h2 id="photo-title">{{ icon('camera', 22) }} Photo from phone</h2>
+    <p>Scan with your phone on the same network. Take a photo or select photos from your library, then review and send them together.</p>
+    <canvas hidden aria-label="Scan this QR code to send photos"></canvas>
+    <p role="status"></p>
+    <small>Use a trusted network. Photos travel over local HTTP without encryption.</small>
+    <form method="dialog" class="inline">
+        <button value="cancel">Cancel</button>
+        <button type="button" class="primary" hidden>New QR code</button>
+    </form>
+</dialog>
 {% endblock %}

@@ -31,6 +31,19 @@ Run `./launch.sh -t` for the tests. They use separate temporary databases. Run `
 - Upload, paste or drop a still PNG, JPEG or WebP up to 8 MB and 20 megapixels. The server decodes and re-encodes each image. Images belong to one document. Upload another copy to reuse one elsewhere. Removing an image from the current page keeps it in earlier versions. Abandoned uploads older than 24 hours are cleaned up on the next upload.
 - Vitrine displays raw HTML as text and permits same-origin images. **Download Markdown** saves the source with links to hosted images. It does not embed those images. Imported documents with external image paths need their images uploaded separately.
 
+### Add photos from your phone
+
+1. Connect the phone and the computer running Farde to the same trusted local network. In the editor, place the cursor and click the camera icon (**Photo from phone**).
+2. Scan the QR code with your phone and open the link. Keep the editor dialog open. Tap **Take a photo** or **Choose from library** to select up to 20 photos.
+3. Review the thumbnails. Tap **×** to remove a photo or **Change selection** to choose again. Tap **Send photo** or **Send 3 photos** for a selection of three.
+4. Farde inserts the photos together at the cursor in the order shown, replacing any selected text. Review the result in **Split** or **Preview** and save the document as usual.
+
+The phone needs no account. Each QR code accepts one batch and expires after five minutes. **Cancel** closes the transfer. The phone converts each image to JPEG and limits its longest side to 2560 pixels before sending. If any image fails validation, the entire batch is rejected. The usual upload and document access rules apply.
+
+The wiki can stay on localhost. A separate HTTP listener opens on a temporary port on the server’s private IPv4 address and accepts requests only from that subnet. It serves the camera page and accepts the upload without exposing the wiki. The transfer is unencrypted, even if the main site uses HTTPS. Only use it on a trusted network and keep the code private.
+
+If scanning fails, check that the phone can reach the displayed address. A firewall, guest Wi-Fi isolation or a VPN can prevent the connection. On a computer with multiple interfaces, set `FARDE_PHOTO_HOST` to the computer’s Wi-Fi or Ethernet address and restart Farde. For example, use `FARDE_PHOTO_HOST=192.168.1.25 ./launch.sh` if that address belongs to your computer.
+
 ## Import Markdown and HedgeDoc notes
 
 Open **Import** in the library. You can combine two sources in one batch.
@@ -88,6 +101,7 @@ Farde stores uploads in `instance/images/` as `<image-id>.png`, `<image-id>.jpg`
 | `FARDE_INSTANCE` | Project’s `instance/` | Absolute storage directory |
 | `FARDE_HOST` | `127.0.0.1` | Local development server bind address |
 | `FARDE_PORT` | `7310` | Local development port |
+| `FARDE_PHOTO_HOST` | Auto-detected | Private IPv4 address for temporary phone uploads |
 | `FARDE_SECRET_KEY` | Generated file | Optional persistent signing key |
 | `FARDE_HTTPS` | Off | Set to `1` for secure cookies and HTTPS invitation URLs |
 | `FARDE_HEDGEDOC_ORIGINS` | Empty | Comma-separated trusted HedgeDoc origins for private networks, HTTP or non-standard ports |

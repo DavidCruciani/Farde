@@ -38,6 +38,7 @@ arrow-right image bold italic heading-2 code code-xml quote list list-ordered fi
 columns-2 align-left globe mail copy clock user-round circle-help folder-plus house
 notebook-pen library hash sliders-horizontal circle-alert key-round chevron-left shield-check
 history rotate-ccw git-compare-arrows file-plus-2 text-search list-filter calendar-days file-pen-line list-checks panel-right
+camera
 """.split()
 lucide = modules / "lucide-static"
 with (dest / "icons.svg").open("w") as out:

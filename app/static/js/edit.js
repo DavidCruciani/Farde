@@ -1,4 +1,5 @@
 import { notify, send } from './app.js';
+import { photosFromPhone } from './photo.js';
 import '../vendor/vitrine/esm/vt-markdown.js';
 import '../vendor/vitrine/esm/vt-tags.js';
 
@@ -88,6 +89,7 @@ const formats = {
 };
 function tool(name) {
   if (formats[name]) insert(...formats[name]);
+  else if (name === 'phone') addPhonePhoto();
   else document.getElementById(name).click();
 }
 for (const button of document.querySelectorAll('[data-tool]')) {
@@ -104,6 +106,31 @@ document.addEventListener('keydown', (event) => {
     tool(key === 'b' ? 'bold' : 'italic');
   }
 });
+
+async function addPhonePhoto() {
+  if (uploading || saving) return;
+  const start = source.selectionStart;
+  const end = source.selectionEnd;
+  uploading = save.disabled = true;
+  try {
+    const urls = await photosFromPhone();
+    if (urls) {
+      const markdown = urls.map((url, i) => {
+        const label = urls.length === 1 ? 'Photo' : 'Photo ' + (i + 1);
+        return '![' + label + '](' + url + ')';
+      }).join('\n\n');
+      if (source.value.length - (end - start) + markdown.length > source.maxLength) {
+        notify('The photos would exceed the document character limit.', true);
+        return;
+      }
+      source.setSelectionRange(start, end);
+      insert(markdown, '', '', true);
+      notify(urls.length === 1 ? 'Photo inserted' : urls.length + ' photos inserted');
+    }
+  } finally {
+    uploading = save.disabled = false;
+  }
+}
 
 async function addFile(file) {
   if (!file || uploading || saving) return;

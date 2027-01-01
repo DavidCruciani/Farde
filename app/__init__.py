@@ -57,6 +57,7 @@ def create_app(settings=None):
     from .wiki import wiki, navigation
     from .image_store import migrate_images
     from .images import images
+    from .photos import photos
     from .revisions import initialize_history
 
     init_account_limits(app)
@@ -66,6 +67,7 @@ def create_app(settings=None):
     app.register_blueprint(account_blueprint, url_prefix="/account")
     app.register_blueprint(wiki)
     app.register_blueprint(images)
+    app.register_blueprint(photos)
     app.context_processor(navigation)
     with app.app_context():
         event.listen(db.engine, "connect", configure_sqlite)
@@ -75,7 +77,7 @@ def create_app(settings=None):
 
     @login_manager.unauthorized_handler
     def unauthorized():
-        if request.method != "GET" or request.blueprint == "images":
+        if request.method != "GET" or request.blueprint in {"images", "photos"}:
             return jsonify(error="Please sign in again."), 401
         return redirect(url_for("account.login", next=request.full_path.rstrip("?")))
 
@@ -100,7 +102,7 @@ def create_app(settings=None):
 
     @app.errorhandler(HTTPException)
     def http_error(error):
-        if request.is_json or request.blueprint == "images":
+        if request.is_json or request.blueprint in {"images", "photos"}:
             return jsonify(error=error.description), error.code
         return render_template("error.html", error=error), error.code
 

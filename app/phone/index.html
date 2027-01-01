@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Send photos · Farde</title>
+    <link rel="stylesheet" href="/assets/phone.css">
+    <script defer src="/assets/phone.js"></script>
+</head>
+<body>
+<main>
+    <header><img src="/farde.svg" alt="" width="32" height="32"> Farde</header>
+    <h1>Photos for your draft</h1>
+    <p id="status" role="status">Take a photo or select several from your library. Review them before sending.</p>
+    <ol id="previews" aria-label="Photos in insertion order" hidden></ol>
+    <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="library" type="file" accept="image/*" multiple data-limit="{{ max_photos }}" hidden>
+    <button id="send" class="primary" hidden>Send photo</button>
+    <button id="take" class="primary" disabled>Take a photo</button>
+    <button id="choose" disabled>Choose from library</button>
+    <small>Up to {{ max_photos }} photos · Local network only</small>
+</main>
+</body>
+</html>

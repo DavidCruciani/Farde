@@ -10,6 +10,7 @@ def setting(name, default=None):
 class Config:
     FLASK_URL = setting("HOST", "127.0.0.1")
     FLASK_PORT = int(setting("PORT", "7310"))
+    PHOTO_HOST = setting("PHOTO_HOST")
     SECRET_KEY = setting("SECRET_KEY")
     SESSION_COOKIE_NAME = "farde_session"
     SESSION_COOKIE_SAMESITE = "Lax"

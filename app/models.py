@@ -109,3 +109,16 @@ class Image(db.Model):
     mime = db.Column(db.String(16), nullable=False)
     version = db.Column(db.Integer, nullable=False)
     __mapper_args__ = {"version_id_col": version}
+
+
+class PhotoTransfer(db.Model):
+    id = db.Column(db.String(32), primary_key=True, default=uid)
+    user_id = db.Column(db.ForeignKey("user.id"), nullable=False, index=True)
+    expires = db.Column(db.DateTime, nullable=False, index=True)
+    images = db.relationship("PhotoTransferImage", order_by="PhotoTransferImage.position", passive_deletes=True)
+
+
+class PhotoTransferImage(db.Model):
+    transfer_id = db.Column(db.ForeignKey("photo_transfer.id", ondelete="CASCADE"), primary_key=True)
+    position = db.Column(db.Integer, primary_key=True)
+    image_id = db.Column(db.ForeignKey("image.id", ondelete="CASCADE"), nullable=False)
